@@ -1,0 +1,2897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHRONO // World Clock, Weather & BTC Terminal</title>
+  <style>
+    :root {
+      --bg-void: #030305;
+      --bg-surface: #0a0a0f;
+      --bg-card: #0d0d14;
+      --bg-card-hover: #12121b;
+      --bg-elevated: #14141f;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f4f4f8;
+      --text-secondary: #9898ad;
+      --text-muted: #66667c;
+
+      /* User Signature Accent Palette */
+      --heavy-e-green: #00ff41;
+      --super-orange: #ff5f1f;
+      --hush-up-purple: #b026ff;
+      --reddish-black-pink: #ff0055;
+      --hungry-velvet-teal: #00fff2;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-pill: 999px;
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.85);
+      --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* High-Contrast Mode */
+    body.high-contrast {
+      --bg-void: #000000;
+      --bg-surface: #000000;
+      --bg-card: #050505;
+      --bg-card-hover: #0e0e0e;
+      --bg-elevated: #0a0a0a;
+      --border-subtle: rgba(255, 255, 255, 0.35);
+      --border-strong: rgba(255, 255, 255, 0.72);
+      --text-primary: #ffffff;
+      --text-secondary: #e2e2ee;
+      --text-muted: #b8b8cc;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Void Glow & Subtle Scanlines */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 65% 45% at 12% 0%, rgba(0, 255, 65, 0.06), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 8%, rgba(176, 38, 255, 0.07), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 50% 100%, rgba(0, 255, 242, 0.05), transparent 60%);
+      transition: opacity 260ms ease;
+    }
+
+    body.no-atmosphere .ambient-backdrop,
+    body.high-contrast .ambient-backdrop {
+      opacity: 0;
+    }
+
+    .scanline-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14) 0px,
+        rgba(0, 0, 0, 0.14) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.45;
+      transition: opacity 260ms ease;
+    }
+
+    body.no-atmosphere .scanline-overlay,
+    body.high-contrast .scanline-overlay {
+      opacity: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px clamp(14px, 3vw, 32px) 52px;
+    }
+
+    /* Typography helpers */
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    .icon-sm { width: 14px; height: 14px; }
+    .icon-lg { width: 22px; height: 22px; }
+    .icon-xl { width: 30px; height: 30px; }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(10, 10, 15, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(0, 255, 65, 0.14), rgba(0, 255, 242, 0.12));
+      border: 1px solid rgba(0, 255, 242, 0.28);
+      color: var(--hungry-velvet-teal);
+      box-shadow: 0 0 20px rgba(0, 255, 242, 0.12);
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(0, 255, 65, 0.1);
+      color: var(--heavy-e-green);
+      border: 1px solid rgba(0, 255, 65, 0.28);
+    }
+
+    .live-pill.is-scrub {
+      background: rgba(255, 95, 31, 0.14);
+      color: var(--super-orange);
+      border-color: rgba(255, 95, 31, 0.35);
+    }
+
+    .live-pill.is-offline {
+      background: rgba(255, 0, 85, 0.12);
+      color: var(--reddish-black-pink);
+      border-color: rgba(255, 0, 85, 0.32);
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ticker-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-primary);
+    }
+
+    .ticker-chip .zap-color {
+      color: var(--super-orange);
+    }
+
+    .status-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--hungry-velvet-teal);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: rgba(0, 255, 65, 0.12);
+      border-color: rgba(0, 255, 65, 0.38);
+      color: var(--heavy-e-green);
+    }
+
+    .btn-primary:hover {
+      background: rgba(0, 255, 65, 0.2);
+      border-color: var(--heavy-e-green);
+    }
+
+    .btn-danger {
+      background: rgba(255, 0, 85, 0.1);
+      border-color: rgba(255, 0, 85, 0.35);
+      color: var(--reddish-black-pink);
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 0, 85, 0.2);
+      border-color: var(--reddish-black-pink);
+    }
+
+    .btn-toggle.active {
+      background: rgba(0, 255, 242, 0.13);
+      border-color: rgba(0, 255, 242, 0.42);
+      color: var(--hungry-velvet-teal);
+    }
+
+    .btn.is-spinning svg {
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Control Dock */
+    .control-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(10, 10, 15, 0.86);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      margin-bottom: 18px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 340px;
+      min-width: 180px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 32px 8px 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color var(--transition), background var(--transition);
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--hungry-velvet-teal);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .search-clear:hover {
+      color: var(--text-primary);
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+
+    .pill:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .pill.active {
+      color: #030305;
+      background: var(--hungry-velvet-teal);
+      border-color: var(--hungry-velvet-teal);
+      box-shadow: 0 0 14px rgba(0, 255, 242, 0.25);
+    }
+
+    .control-utils {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .select-input {
+      appearance: none;
+      padding: 7px 28px 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239898ad' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")
+        no-repeat right 9px center;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+
+    .select-input:focus {
+      border-color: var(--hungry-velvet-teal);
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-primary);
+    }
+
+    /* Time Comparison / Scrub Bar */
+    .time-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .ref-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .ref-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .scrub-wrap {
+      flex: 1 1 280px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 210px;
+    }
+
+    .scrub-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .scrub-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--hungry-velvet-teal);
+      border: 2px solid var(--bg-void);
+      box-shadow: 0 0 12px rgba(0, 255, 242, 0.55);
+      cursor: pointer;
+      transition: transform 150ms ease;
+    }
+
+    .scrub-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    .scrub-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--hungry-velvet-teal);
+      border: 2px solid var(--bg-void);
+      box-shadow: 0 0 12px rgba(0, 255, 242, 0.55);
+      cursor: pointer;
+    }
+
+    .scrub-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      min-width: 74px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .scrub-badge.shifted {
+      background: rgba(255, 95, 31, 0.15);
+      border-color: rgba(255, 95, 31, 0.4);
+      color: var(--super-orange);
+    }
+
+    .quick-jumps {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .quick-jump {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 4px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .quick-jump:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
+    }
+
+    .quick-jump.active {
+      background: rgba(0, 255, 65, 0.14);
+      border-color: rgba(0, 255, 65, 0.35);
+      color: var(--heavy-e-green);
+    }
+
+    /* Alert Banner for Scrub / API Fallback */
+    .api-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 95, 31, 0.08);
+      border: 1px solid rgba(255, 95, 31, 0.28);
+      color: #ffd3c0;
+      font-size: 0.78rem;
+      margin-bottom: 16px;
+    }
+
+    .api-banner.visible {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    /* Grid Header Summary */
+    .grid-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      padding: 0 2px;
+    }
+
+    /* City Grid */
+    .city-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
+      gap: 16px;
+    }
+
+    /* City Card */
+    .city-card {
+      --accent: var(--heavy-e-green);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px 18px 16px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(165deg, rgba(16, 16, 24, 0.96), rgba(9, 9, 14, 0.98));
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background var(--transition);
+    }
+
+    .city-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+      opacity: 0.85;
+    }
+
+    .city-card::after {
+      content: "";
+      position: absolute;
+      top: -40%;
+      right: -30%;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent), transparent 70%);
+      opacity: 0.055;
+      pointer-events: none;
+      transition: opacity var(--transition);
+    }
+
+    body.no-atmosphere .city-card::after,
+    body.high-contrast .city-card::after {
+      opacity: 0;
+    }
+
+    .city-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.95), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+
+    .city-card:hover::after {
+      opacity: 0.11;
+    }
+
+    .city-card.pinned {
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.9), 0 0 22px -10px var(--accent);
+    }
+
+    .city-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .city-title-wrap {
+      min-width: 0;
+    }
+
+    .city-name-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .city-name {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .accent-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .city-sub {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .region-tag {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .pin-btn {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--transition);
+    }
+
+    .pin-btn:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .pin-btn.active {
+      color: #030305;
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent);
+    }
+
+    /* Clock Display */
+    .clock-block {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .clock-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 2.35rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+
+    .clock-sec {
+      font-size: 1.15rem;
+      font-weight: 500;
+      color: var(--accent);
+      opacity: 0.9;
+      margin-left: 3px;
+    }
+
+    .clock-ampm {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-left: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .daynight-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 3px 7px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .daynight-chip.is-day {
+      color: #ffd86b;
+      border-color: rgba(255, 216, 107, 0.25);
+      background: rgba(255, 216, 107, 0.08);
+    }
+
+    .daynight-chip.is-night {
+      color: #a8b4ff;
+      border-color: rgba(168, 180, 255, 0.25);
+      background: rgba(168, 180, 255, 0.08);
+    }
+
+    .date-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .offset-chip {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* Card Metrics Strip */
+    .card-metrics {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .metric-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      min-width: 0;
+    }
+
+    .metric-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.64rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-sub {
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-footer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .card-footer .inspect-link {
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: color var(--transition);
+    }
+
+    .city-card:hover .card-footer .inspect-link {
+      color: var(--accent);
+    }
+
+    /* Empty State */
+    .empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 56px 20px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: rgba(255, 255, 255, 0.015);
+      gap: 10px;
+    }
+
+    .empty-state.visible {
+      display: flex;
+    }
+
+    .empty-state h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 180ms ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-panel {
+      --modal-accent: var(--hungry-velvet-teal);
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: var(--radius-lg);
+      background: #0b0b12;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92), 0 0 0 1px color-mix(in srgb, var(--modal-accent) 28%, transparent);
+      position: relative;
+      animation: slideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-panel::before {
+      content: "";
+      display: block;
+      height: 3px;
+      width: 100%;
+      background: var(--modal-accent);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .modal-header p {
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .icon-close {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      flex-shrink: 0;
+    }
+
+    .icon-close:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .modal-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-hero-clock {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .modal-clock-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .modal-time {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 2.6rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .modal-time .sec {
+      font-size: 1.35rem;
+      color: var(--modal-accent);
+    }
+
+    .modal-date {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    /* Solar Day Cycle Bar */
+    .solar-bar-wrap {
+      margin-top: 6px;
+    }
+
+    .solar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .solar-track {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #1b2244 0%, #2a3461 20%, #f5b942 35%, #ffe68a 50%, #ff8b4d 72%, #242b52 86%, #1b2244 100%);
+      overflow: visible;
+    }
+
+    .solar-marker {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--modal-accent);
+      box-shadow: 0 0 12px var(--modal-accent);
+      transform: translate(-50%, -50%);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .detail-tile {
+      padding: 12px 13px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-tile-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.66rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .detail-tile-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .detail-tile-sub {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .coords-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .coords-val {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      color: var(--text-primary);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Form Styles (Add City Modal) */
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      padding: 5px 9px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .preset-chip:hover {
+      border-color: var(--hungry-velvet-teal);
+      color: var(--hungry-velvet-teal);
+      background: rgba(0, 255, 242, 0.08);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-field label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+
+    .form-input:focus {
+      border-color: var(--hungry-velvet-teal);
+    }
+
+    .swatch-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .swatch-btn {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.14);
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .form-error {
+      display: none;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 0, 85, 0.12);
+      border: 1px solid rgba(255, 0, 85, 0.35);
+      color: #ff99bb;
+      font-size: 0.78rem;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: #12121d;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      animation: toastIn 200ms ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Footer */
+    .app-footer {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 680px) {
+      .clock-time { font-size: 2rem; }
+      .detail-grid, .form-grid { grid-template-columns: 1fr; }
+      .modal-time { font-size: 2.1rem; }
+      .topbar { padding: 12px 14px; }
+      .control-dock { padding: 12px; }
+      .city-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+  <div class="scanline-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M2 12h20"></path>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>CHRONO // World Terminal</h1>
+            <span class="live-pill" id="modePill">
+              <span class="pulse-dot"></span>
+              <span id="modePillText">LIVE SYNC</span>
+            </span>
+          </div>
+          <p class="brand-sub">
+            <span>Global Time, Weather &amp; BTC Telemetry</span>
+            <span class="mono" id="localClockSummary">--:--:--</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="ticker-chip" title="Live Bitcoin spot price in USD (CoinGecko)">
+          <svg class="icon icon-sm zap-color" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>BTC/USD</span>
+          <strong id="headerBtcUsd">—</strong>
+        </div>
+
+        <div class="status-meta" title="Last data refresh and auto-refresh countdown">
+          <span id="lastUpdatedLabel">Init…</span>
+          <span>•</span>
+          <span id="countdownLabel">60s</span>
+        </div>
+
+        <button class="btn" id="refreshBtn" type="button" title="Refresh weather &amp; BTC data">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          Refresh
+        </button>
+
+        <button class="btn btn-toggle active" id="atmosphereBtn" type="button" title="Toggle scanlines &amp; ambient glow">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          FX
+        </button>
+
+        <button class="btn btn-toggle" id="contrastBtn" type="button" title="Toggle high-contrast mode">
+          Contrast
+        </button>
+
+        <button class="btn btn-primary" id="openAddCityBtn" type="button">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Add City
+        </button>
+      </div>
+    </header>
+
+    <!-- Control Dock -->
+    <section class="control-dock" aria-label="Dashboard controls">
+      <div class="control-row">
+        <div class="search-box">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search city, region, currency…"
+            aria-label="Search cities"
+          />
+          <button type="button" class="search-clear" id="searchClearBtn" aria-label="Clear search">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="pill-group" id="regionPills" role="tablist" aria-label="Filter by region">
+          <button type="button" class="pill active" data-region="All">All</button>
+          <button type="button" class="pill" data-region="Americas">Americas</button>
+          <button type="button" class="pill" data-region="Europe">Europe</button>
+          <button type="button" class="pill" data-region="Asia-Pacific">Asia-Pacific</button>
+          <button type="button" class="pill" data-region="Middle East">Middle East</button>
+        </div>
+
+        <div class="control-utils">
+          <select id="sortSelect" class="select-input" aria-label="Sort cities">
+            <option value="default">Sort: Default</option>
+            <option value="time">Sort: Local Time</option>
+            <option value="temp">Sort: Temperature</option>
+            <option value="name">Sort: City Name</option>
+          </select>
+
+          <div class="segmented" role="group" aria-label="Clock format">
+            <button type="button" id="fmt24Btn" class="active">24H</button>
+            <button type="button" id="fmt12Btn">12H</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Temperature unit">
+            <button type="button" id="unitCBtn" class="active">°C</button>
+            <button type="button" id="unitFBtn">°F</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time Comparison & Scrub Bar -->
+      <div class="time-bar">
+        <div class="ref-group">
+          <span class="ref-label">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            Reference
+          </span>
+          <select id="refTzSelect" class="select-input" aria-label="Reference timezone"></select>
+        </div>
+
+        <div class="scrub-wrap">
+          <span class="ref-label">Time Scrub</span>
+          <input
+            type="range"
+            id="timeScrubSlider"
+            class="scrub-slider"
+            min="-720"
+            max="720"
+            step="15"
+            value="0"
+            aria-label="Scrub time offset in minutes"
+          />
+          <span class="scrub-badge" id="scrubBadge">LIVE NOW</span>
+        </div>
+
+        <div class="quick-jumps" aria-label="Quick time offset jumps">
+          <button type="button" class="quick-jump" data-offset="-360">-6h</button>
+          <button type="button" class="quick-jump" data-offset="-180">-3h</button>
+          <button type="button" class="quick-jump active" data-offset="0">Now</button>
+          <button type="button" class="quick-jump" data-offset="180">+3h</button>
+          <button type="button" class="quick-jump" data-offset="360">+6h</button>
+          <button type="button" class="quick-jump" data-offset="720">+12h</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Graceful API Fallback Banner -->
+    <div class="api-banner" id="apiBanner" role="status" aria-live="polite">
+      <span id="apiBannerText">Live feed partially unavailable — showing fallback placeholders until next sync.</span>
+      <button type="button" class="btn" id="bannerRetryBtn">Retry Now</button>
+    </div>
+
+    <!-- Grid Status Bar -->
+    <div class="grid-meta">
+      <span id="cityCountLabel">Showing 10 cities</span>
+      <span class="mono" id="pinnedSummary">0 pinned</span>
+    </div>
+
+    <!-- City Cards Grid -->
+    <main>
+      <section class="city-grid" id="cityGrid" aria-label="World clock city cards"></section>
+      <div class="empty-state" id="emptyState">
+        <h3>No matching cities</h3>
+        <p>Try clearing your search or switching the region filter to view all locations.</p>
+        <button type="button" class="btn btn-primary" id="resetFiltersBtn">Reset Filters</button>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <span>Weather: Open-Meteo API &nbsp;•&nbsp; BTC Spot: CoinGecko API &nbsp;•&nbsp; Preferences saved locally</span>
+      <span class="mono">Auto-refresh every 60s &nbsp;•&nbsp; Click any card to inspect full telemetry</span>
+    </footer>
+  </div>
+
+  <!-- City Detail Modal -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailCityName">
+    <div class="modal-panel" id="detailModalPanel">
+      <div class="modal-header">
+        <div>
+          <h2>
+            <span class="accent-dot" id="detailAccentDot"></span>
+            <span id="detailCityName">City</span>
+          </h2>
+          <p id="detailMetaLine">Region • Timezone • UTC</p>
+        </div>
+        <button type="button" class="icon-close" id="closeDetailBtn" aria-label="Close city details">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hero-clock">
+          <div class="modal-clock-top">
+            <div class="modal-time" id="detailClockTime">--:--<span class="sec">:--</span></div>
+            <span class="daynight-chip" id="detailDayNight">—</span>
+          </div>
+          <div class="modal-date" id="detailFullDate">—</div>
+          <div class="solar-bar-wrap">
+            <div class="solar-labels">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
+            </div>
+            <div class="solar-track">
+              <div class="solar-marker" id="detailSolarMarker" style="left: 50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-tile">
+            <span class="detail-tile-label">
+              <span id="detailWeatherIconWrap"></span>
+              Weather
+            </span>
+            <span class="detail-tile-val" id="detailTemp">—</span>
+            <span class="detail-tile-sub" id="detailCondition">Awaiting feed</span>
+          </div>
+
+          <div class="detail-tile">
+            <span class="detail-tile-label">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              BTC Local Spot
+            </span>
+            <span class="detail-tile-val" id="detailBtc">—</span>
+            <span class="detail-tile-sub" id="detailBtcCurrency">—</span>
+          </div>
+
+          <div class="detail-tile">
+            <span class="detail-tile-label">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path>
+              </svg>
+              Wind Speed
+            </span>
+            <span class="detail-tile-val" id="detailWind">—</span>
+            <span class="detail-tile-sub">At 10m elevation</span>
+          </div>
+
+          <div class="detail-tile">
+            <span class="detail-tile-label">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+              </svg>
+              Relative Humidity
+            </span>
+            <span class="detail-tile-val" id="detailHumidity">—</span>
+            <span class="detail-tile-sub" id="detailRelOffset">—</span>
+          </div>
+        </div>
+
+        <div class="coords-bar">
+          <div>
+            <div class="detail-tile-label">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+              Coordinates (Lat, Lon)
+            </div>
+            <div class="coords-val" id="detailCoords">—</div>
+          </div>
+          <button type="button" class="btn" id="copyCoordsBtn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            Copy
+          </button>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="detailDeleteBtn" style="display:none; margin-right:auto;">Remove City</button>
+          <button type="button" class="btn" id="detailSetRefBtn">Set as Reference</button>
+          <button type="button" class="btn btn-primary" id="detailPinBtn">Pin to Top</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add City Modal -->
+  <div class="modal-backdrop" id="addCityModal" role="dialog" aria-modal="true" aria-labelledby="addCityTitle">
+    <div class="modal-panel" style="--modal-accent: var(--heavy-e-green);">
+      <div class="modal-header">
+        <div>
+          <h2 id="addCityTitle">Add City</h2>
+          <p>Choose a quick preset or enter custom coordinates &amp; timezone</p>
+        </div>
+        <button type="button" class="icon-close" id="closeAddCityBtn" aria-label="Close add city modal">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form class="modal-body" id="addCityForm">
+        <div>
+          <div class="ref-label" style="margin-bottom:7px;">Quick Presets</div>
+          <div class="preset-strip" id="presetStrip"></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="newCityName">City Name</label>
+            <input type="text" id="newCityName" class="form-input" placeholder="e.g. Vancouver" required />
+          </div>
+          <div class="form-field">
+            <label for="newCityRegion">Region</label>
+            <select id="newCityRegion" class="form-input">
+              <option value="Americas">Americas</option>
+              <option value="Europe">Europe</option>
+              <option value="Asia-Pacific">Asia-Pacific</option>
+              <option value="Middle East">Middle East</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label for="newCityTz">IANA Timezone</label>
+            <input type="text" id="newCityTz" class="form-input mono" placeholder="e.g. America/Vancouver" required />
+          </div>
+          <div class="form-field">
+            <label for="newCityLat">Latitude</label>
+            <input type="number" step="0.01" min="-90" max="90" id="newCityLat" class="form-input mono" placeholder="49.28" required />
+          </div>
+          <div class="form-field">
+            <label for="newCityLon">Longitude</label>
+            <input type="number" step="0.01" min="-180" max="180" id="newCityLon" class="form-input mono" placeholder="-123.12" required />
+          </div>
+          <div class="form-field">
+            <label for="newCityCurrency">Currency</label>
+            <select id="newCityCurrency" class="form-input mono">
+              <option value="usd">USD ($)</option>
+              <option value="gbp">GBP (£)</option>
+              <option value="eur">EUR (€)</option>
+              <option value="jpy">JPY (¥)</option>
+              <option value="aed">AED (د.إ)</option>
+              <option value="aud">AUD (A$)</option>
+              <option value="sgd">SGD (S$)</option>
+              <option value="hkd">HKD (HK$)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Accent Color</label>
+            <div class="swatch-row" id="swatchRow"></div>
+          </div>
+        </div>
+
+        <div class="form-error" id="addCityError"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn" id="cancelAddCityBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add to Terminal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // Core Preserved Constants & Data
+      // ============================================================
+      const CURRENCY_SYMBOLS = {
+        usd: '$',
+        gbp: '£',
+        jpy: '¥',
+        aed: 'د.إ',
+        aud: 'A$',
+        eur: '€',
+        sgd: 'S$',
+        hkd: 'HK$'
+      };
+
+      const ACCENT_PALETTE = [
+        { key: 'heavy-e-green', hex: '#00ff41', label: 'Heavy-E Green' },
+        { key: 'super-orange', hex: '#ff5f1f', label: 'Super Orange' },
+        { key: 'hush-up-purple', hex: '#b026ff', label: 'Hush-Up Purple' },
+        { key: 'reddish-black-pink', hex: '#ff0055', label: 'Reddish-Black Pink' },
+        { key: 'hungry-velvet-teal', hex: '#00fff2', label: 'Hungry-Velvet Teal' }
+      ];
+
+      const BASE_CITIES = [
+        { id: 'new-york', name: 'New York', region: 'Americas', timezone: 'America/New_York', lat: 40.71, lon: -74.00, currency: 'usd', accent: '#00ff41', accentName: 'heavy-e-green', custom: false },
+        { id: 'london', name: 'London', region: 'Europe', timezone: 'Europe/London', lat: 51.50, lon: -0.12, currency: 'gbp', accent: '#ff5f1f', accentName: 'super-orange', custom: false },
+        { id: 'tokyo', name: 'Tokyo', region: 'Asia-Pacific', timezone: 'Asia/Tokyo', lat: 35.67, lon: 139.65, currency: 'jpy', accent: '#b026ff', accentName: 'hush-up-purple', custom: false },
+        { id: 'dubai', name: 'Dubai', region: 'Middle East', timezone: 'Asia/Dubai', lat: 25.20, lon: 55.27, currency: 'aed', accent: '#ff0055', accentName: 'reddish-black-pink', custom: false },
+        { id: 'sydney', name: 'Sydney', region: 'Asia-Pacific', timezone: 'Australia/Sydney', lat: -33.86, lon: 151.20, currency: 'aud', accent: '#00fff2', accentName: 'hungry-velvet-teal', custom: false },
+        { id: 'paris', name: 'Paris', region: 'Europe', timezone: 'Europe/Paris', lat: 48.85, lon: 2.35, currency: 'eur', accent: '#00ff41', accentName: 'heavy-e-green', custom: false },
+        { id: 'singapore', name: 'Singapore', region: 'Asia-Pacific', timezone: 'Asia/Singapore', lat: 1.35, lon: 103.81, currency: 'sgd', accent: '#ff5f1f', accentName: 'super-orange', custom: false },
+        { id: 'hong-kong', name: 'Hong Kong', region: 'Asia-Pacific', timezone: 'Asia/Hong_Kong', lat: 22.31, lon: 114.16, currency: 'hkd', accent: '#b026ff', accentName: 'hush-up-purple', custom: false },
+        { id: 'berlin', name: 'Berlin', region: 'Europe', timezone: 'Europe/Berlin', lat: 52.52, lon: 13.40, currency: 'eur', accent: '#ff0055', accentName: 'reddish-black-pink', custom: false },
+        { id: 'los-angeles', name: 'Los Angeles', region: 'Americas', timezone: 'America/Los_Angeles', lat: 34.05, lon: -118.24, currency: 'usd', accent: '#00fff2', accentName: 'hungry-velvet-teal', custom: false }
+      ];
+
+      const CITY_PRESETS = [
+        { name: 'Vancouver', region: 'Americas', timezone: 'America/Vancouver', lat: 49.28, lon: -123.12, currency: 'usd', accent: '#00ff41' },
+        { name: 'Toronto', region: 'Americas', timezone: 'America/Toronto', lat: 43.65, lon: -79.38, currency: 'usd', accent: '#ff5f1f' },
+        { name: 'Seoul', region: 'Asia-Pacific', timezone: 'Asia/Seoul', lat: 37.56, lon: 126.97, currency: 'usd', accent: '#b026ff' },
+        { name: 'Zurich', region: 'Europe', timezone: 'Europe/Zurich', lat: 47.37, lon: 8.54, currency: 'eur', accent: '#00fff2' },
+        { name: 'Amsterdam', region: 'Europe', timezone: 'Europe/Amsterdam', lat: 52.37, lon: 4.90, currency: 'eur', accent: '#ff0055' },
+        { name: 'Auckland', region: 'Asia-Pacific', timezone: 'Pacific/Auckland', lat: -36.85, lon: 174.76, currency: 'aud', accent: '#00ff41' },
+        { name: 'São Paulo', region: 'Americas', timezone: 'America/Sao_Paulo', lat: -23.55, lon: -46.63, currency: 'usd', accent: '#ff5f1f' }
+      ];
+
+      const STORAGE_KEY = 'chrono_terminal_state_v1';
+      const REFRESH_INTERVAL_SEC = 60;
+
+      // ============================================================
+      // Inline SVG Icons (Zero external dependencies)
+      // ============================================================
+      const ICONS = {
+        sun: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>',
+        moon: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>',
+        cloud: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>',
+        partlyCloudy: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path></svg>',
+        rain: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16" y1="13" x2="16" y2="21"></line><line x1="8" y1="13" x2="8" y2="21"></line><line x1="12" y1="15" x2="12" y2="23"></line><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path></svg>',
+        snow: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25"></path><line x1="8" y1="16" x2="8.01" y2="16"></line><line x1="8" y1="20" x2="8.01" y2="20"></line><line x1="12" y1="18" x2="12.01" y2="18"></line><line x1="12" y1="22" x2="12.01" y2="22"></line><line x1="16" y1="16" x2="16.01" y2="16"></line><line x1="16" y1="20" x2="16.01" y2="20"></line></svg>',
+        storm: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="13 11 9 17 15 17 11 23"></polyline></svg>',
+        fog: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 14h14M7 18h10"></path></svg>',
+        pin: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path></svg>',
+        zap: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
+        wind: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>',
+        arrowRight: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>'
+      };
+
+      function getWeatherInfo(code, isDay) {
+        if (code === undefined || code === null || Number.isNaN(Number(code))) {
+          return { label: 'Unavailable', icon: ICONS.cloud };
+        }
+        const c = Number(code);
+        if (c === 0) return { label: isDay ? 'Clear Sky' : 'Clear Night', icon: isDay ? ICONS.sun : ICONS.moon };
+        if (c === 1) return { label: 'Mainly Clear', icon: isDay ? ICONS.partlyCloudy : ICONS.moon };
+        if (c === 2) return { label: 'Partly Cloudy', icon: ICONS.partlyCloudy };
+        if (c === 3) return { label: 'Overcast', icon: ICONS.cloud };
+        if (c === 45 || c === 48) return { label: 'Fog', icon: ICONS.fog };
+        if (c >= 51 && c <= 57) return { label: 'Drizzle', icon: ICONS.rain };
+        if (c >= 61 && c <= 65) return { label: 'Rain', icon: ICONS.rain };
+        if (c === 66 || c === 67) return { label: 'Freezing Rain', icon: ICONS.rain };
+        if (c >= 71 && c <= 77) return { label: 'Snow', icon: ICONS.snow };
+        if (c >= 80 && c <= 82) return { label: 'Rain Showers', icon: ICONS.rain };
+        if (c === 85 || c === 86) return { label: 'Snow Showers', icon: ICONS.snow };
+        if (c >= 95 && c <= 99) return { label: 'Thunderstorm', icon: ICONS.storm };
+        return { label: 'Variable', icon: ICONS.cloud };
+      }
+
+      // ============================================================
+      // Application State (Persisted safely in localStorage)
+      // ============================================================
+      const defaultRefTz = (function () {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
+        } catch (e) {
+          return 'America/New_York';
+        }
+      })();
+
+      const state = {
+        search: '',
+        region: 'All',
+        sort: 'default',
+        is24Hour: true,
+        isCelsius: true,
+        atmosphereOn: true,
+        highContrast: false,
+        refTz: defaultRefTz,
+        scrubMinutes: 0,
+        pinnedIds: [],
+        customCities: [],
+        selectedAccent: '#00ff41',
+        activeDetailId: null,
+        weather: {}, // cityId -> { tempC, humidity, windKmh, code, ok }
+        btc: null,   // { usd, gbp, jpy, aed, aud, eur, sgd, hkd }
+        btcOk: false,
+        weatherFailures: 0,
+        lastUpdated: null,
+        countdown: REFRESH_INTERVAL_SEC,
+        isRefreshing: false
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (Array.isArray(saved.pinnedIds)) state.pinnedIds = saved.pinnedIds;
+          if (Array.isArray(saved.customCities)) state.customCities = saved.customCities;
+          if (typeof saved.is24Hour === 'boolean') state.is24Hour = saved.is24Hour;
+          if (typeof saved.isCelsius === 'boolean') state.isCelsius = saved.isCelsius;
+          if (typeof saved.atmosphereOn === 'boolean') state.atmosphereOn = saved.atmosphereOn;
+          if (typeof saved.highContrast === 'boolean') state.highContrast = saved.highContrast;
+          if (typeof saved.refTz === 'string') state.refTz = saved.refTz;
+        } catch (e) {
+          // Storage blocked or corrupted — continue with defaults
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            pinnedIds: state.pinnedIds,
+            customCities: state.customCities,
+            is24Hour: state.is24Hour,
+            isCelsius: state.isCelsius,
+            atmosphereOn: state.atmosphereOn,
+            highContrast: state.highContrast,
+            refTz: state.refTz
+          }));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function getAllCities() {
+        return BASE_CITIES.concat(state.customCities);
+      }
+
+      function getCityById(id) {
+        return getAllCities().find((c) => c.id === id) || null;
+      }
+
+      // ============================================================
+      // Timezone & Formatting Helpers
+      // ============================================================
+      function getEffectiveNow() {
+        return new Date(Date.now() + state.scrubMinutes * 60 * 1000);
+      }
+
+      function getTimeParts(date, timeZone) {
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
+        const parts = {};
+        fmt.formatToParts(date).forEach((p) => { parts[p.type] = p.value; });
+        const h24 = parseInt(parts.hour, 10) % 24;
+        const m = parseInt(parts.minute, 10);
+        const s = parseInt(parts.second, 10);
+        const isDay = h24 >= 6 && h24 < 18;
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        const ampm = h24 < 12 ? 'AM' : 'PM';
+        return {
+          h24, m, s,
+          hh24: String(h24).padStart(2, '0'),
+          hh12: String(h12).padStart(2, '0'),
+          mm: String(m).padStart(2, '0'),
+          ss: String(s).padStart(2, '0'),
+          ampm,
+          isDay,
+          shortDate: `${parts.weekday}, ${parts.month} ${parts.day}`,
+          minutesOfDay: h24 * 60 + m
+        };
+      }
+
+      function getFullDateLabel(date, timeZone) {
+        return new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        }).format(date);
+      }
+
+      function getTzOffsetMinutes(date, timeZone) {
+        // Compute UTC offset of target timezone reliably
+        const asUtc = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+        const asTz = new Date(date.toLocaleString('en-US', { timeZone }));
+        return Math.round((asTz.getTime() - asUtc.getTime()) / 60000);
+      }
+
+      function formatUtcOffset(offsetMin) {
+        const sign = offsetMin >= 0 ? '+' : '-';
+        const abs = Math.abs(offsetMin);
+        const h = Math.floor(abs / 60);
+        const m = abs % 60;
+        return m === 0 ? `UTC${sign}${h}` : `UTC${sign}${h}:${String(m).padStart(2, '0')}`;
+      }
+
+      function formatRelativeOffset(targetTz, refTz, date) {
+        const diffMin = getTzOffsetMinutes(date, targetTz) - getTzOffsetMinutes(date, refTz);
+        if (diffMin === 0) return 'Same as ref';
+        const sign = diffMin > 0 ? '+' : '-';
+        const abs = Math.abs(diffMin);
+        const h = Math.floor(abs / 60);
+        const m = abs % 60;
+        return m === 0 ? `${sign}${h}h vs ref` : `${sign}${h}h ${m}m vs ref`;
+      }
+
+      function formatTemp(tempC) {
+        if (tempC === null || tempC === undefined || Number.isNaN(Number(tempC))) return '—';
+        if (state.isCelsius) return `${Math.round(tempC)}°C`;
+        return `${Math.round((tempC * 9) / 5 + 32)}°F`;
+      }
+
+      function formatWind(windKmh) {
+        if (windKmh === null || windKmh === undefined || Number.isNaN(Number(windKmh))) return '—';
+        if (state.isCelsius) return `${Math.round(windKmh)} km/h`;
+        return `${Math.round(windKmh * 0.621371)} mph`;
+      }
+
+      function formatBtcPrice(currency) {
+        if (!state.btc || state.btc[currency] === undefined || state.btc[currency] === null) return '—';
+        const sym = CURRENCY_SYMBOLS[currency] || currency.toUpperCase() + ' ';
+        const val = Number(state.btc[currency]);
+        const formatted = Math.round(val).toLocaleString('en-US');
+        return currency === 'aed' ? `${formatted} ${sym}` : `${sym}${formatted}`;
+      }
+
+      function formatScrubOffset(min) {
+        if (min === 0) return 'LIVE NOW';
+        const sign = min > 0 ? '+' : '-';
+        const abs = Math.abs(min);
+        const h = Math.floor(abs / 60);
+        const m = abs % 60;
+        return m === 0 ? `${sign}${h}h` : `${sign}${h}h ${m}m`;
+      }
+
+      function isValidTimeZone(tz) {
+        try {
+          Intl.DateTimeFormat(undefined, { timeZone: tz });
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ============================================================
+      // Toast Notifications
+      // ============================================================
+      function showToast(message) {
+        const stack = document.getElementById('toastStack');
+        if (!stack) return;
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = message;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          el.style.transition = 'opacity 180ms ease, transform 180ms ease';
+          setTimeout(() => el.remove(), 200);
+        }, 2600);
+      }
+
+      // ============================================================
+      // Live Data Fetching (Open-Meteo & CoinGecko)
+      // ============================================================
+      async function fetchWithTimeout(url, timeoutMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return await res.json();
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function fetchBtcPrices() {
+        const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,gbp,jpy,aed,aud,eur,sgd,hkd';
+        try {
+          const data = await fetchWithTimeout(url, 7000);
+          if (data && data.bitcoin && typeof data.bitcoin.usd === 'number') {
+            state.btc = data.bitcoin;
+            state.btcOk = true;
+            return true;
+          }
+          throw new Error('Malformed BTC payload');
+        } catch (err) {
+          state.btcOk = false;
+          return false;
+        }
+      }
+
+      async function fetchCityWeather(city) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(city.lat)}&longitude=${encodeURIComponent(city.lon)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&current_weather=true`;
+        try {
+          const data = await fetchWithTimeout(url, 7000);
+          const cur = data.current || {};
+          const cw = data.current_weather || {};
+          const tempC = cur.temperature_2m ?? cw.temperature;
+          const windKmh = cur.wind_speed_10m ?? cw.windspeed;
+          const code = cur.weather_code ?? cw.weathercode;
+          const humidity = cur.relative_humidity_2m ?? null;
+
+          if (tempC === undefined && code === undefined) {
+            throw new Error('Missing weather fields');
+          }
+          state.weather[city.id] = {
+            tempC: Number(tempC),
+            windKmh: windKmh !== undefined && windKmh !== null ? Number(windKmh) : null,
+            humidity: humidity !== undefined && humidity !== null ? Number(humidity) : null,
+            code: code !== undefined && code !== null ? Number(code) : null,
+            ok: true
+          };
+          return true;
+        } catch (err) {
+          if (!state.weather[city.id]) {
+            state.weather[city.id] = { tempC: null, windKmh: null, humidity: null, code: null, ok: false };
+          } else {
+            state.weather[city.id].ok = false;
+          }
+          return false;
+        }
+      }
+
+      async function refreshAllData(isManual) {
+        if (state.isRefreshing) return;
+        state.isRefreshing = true;
+        const refreshBtn = document.getElementById('refreshBtn');
+        if (refreshBtn) refreshBtn.classList.add('is-spinning');
+
+        const cities = getAllCities();
+        const [btcOk, weatherResults] = await Promise.all([
+          fetchBtcPrices(),
+          Promise.all(cities.map((c) => fetchCityWeather(c)))
+        ]);
+
+        const failedCount = weatherResults.filter((ok) => !ok).length;
+        state.weatherFailures = failedCount;
+        state.lastUpdated = new Date();
+        state.countdown = REFRESH_INTERVAL_SEC;
+        state.isRefreshing = false;
+
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+
+        updateStatusHeader();
+        renderGrid();
+        if (state.activeDetailId) updateDetailModalContent();
+
+        if (isManual) {
+          if (btcOk && failedCount === 0) {
+            showToast('Live weather & BTC prices synced');
+          } else {
+            showToast('Sync completed with fallback for unavailable feeds');
+          }
+        }
+      }
+
+      // ============================================================
+      // Filtering & Sorting
+      // ============================================================
+      function getFilteredAndSortedCities(now) {
+        const q = state.search.trim().toLowerCase();
+        const list = getAllCities().filter((c) => {
+          if (state.region !== 'All' && c.region !== state.region) return false;
+          if (q) {
+            const hay = `${c.name} ${c.region} ${c.currency} ${c.timezone}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const pinnedSet = new Set(state.pinnedIds);
+        list.sort((a, b) => {
+          const ap = pinnedSet.has(a.id) ? 0 : 1;
+          const bp = pinnedSet.has(b.id) ? 0 : 1;
+          if (ap !== bp) return ap - bp;
+
+          if (state.sort === 'name') {
+            return a.name.localeCompare(b.name);
+          }
+          if (state.sort === 'time') {
+            const at = getTimeParts(now, a.timezone).minutesOfDay;
+            const bt = getTimeParts(now, b.timezone).minutesOfDay;
+            return at - bt;
+          }
+          if (state.sort === 'temp') {
+            const aw = state.weather[a.id]?.tempC;
+            const bw = state.weather[b.id]?.tempC;
+            const av = (aw === null || aw === undefined || Number.isNaN(aw)) ? -999 : aw;
+            const bv = (bw === null || bw === undefined || Number.isNaN(bw)) ? -999 : bw;
+            return bv - av;
+          }
+          // Default order preserves canonical order
+          return 0;
+        });
+
+        return list;
+      }
+
+      // ============================================================
+      // Rendering
+      // ============================================================
+      function updateVisualToggles() {
+        document.body.classList.toggle('no-atmosphere', !state.atmosphereOn);
+        document.body.classList.toggle('high-contrast', state.highContrast);
+        document.getElementById('atmosphereBtn').classList.toggle('active', state.atmosphereOn);
+        document.getElementById('contrastBtn').classList.toggle('active', state.highContrast);
+        document.getElementById('fmt24Btn').classList.toggle('active', state.is24Hour);
+        document.getElementById('fmt12Btn').classList.toggle('active', !state.is24Hour);
+        document.getElementById('unitCBtn').classList.toggle('active', state.isCelsius);
+        document.getElementById('unitFBtn').classList.toggle('active', !state.isCelsius);
+      }
+
+      function populateRefTzSelect() {
+        const sel = document.getElementById('refTzSelect');
+        const current = state.refTz;
+        const opts = [
+          { value: defaultRefTz, label: `Local (${defaultRefTz.split('/').pop().replace(/_/g, ' ')})` }
+        ];
+        getAllCities().forEach((c) => {
+          if (!opts.some((o) => o.value === c.timezone)) {
+            opts.push({ value: c.timezone, label: c.name });
+          } else if (opts[0].value === c.timezone) {
+            opts[0].label = `${c.name} (Local)`;
+          }
+        });
+        sel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+        if (opts.some((o) => o.value === current)) {
+          sel.value = current;
+        } else {
+          state.refTz = opts[0].value;
+          sel.value = state.refTz;
+        }
+      }
+
+      function updateStatusHeader() {
+        const modePill = document.getElementById('modePill');
+        const modeText = document.getElementById('modePillText');
+        const apiBanner = document.getElementById('apiBanner');
+        const apiBannerText = document.getElementById('apiBannerText');
+        const btcEl = document.getElementById('headerBtcUsd');
+        const lastEl = document.getElementById('lastUpdatedLabel');
+        const cdEl = document.getElementById('countdownLabel');
+
+        btcEl.textContent = state.btc ? formatBtcPrice('usd') : '—';
+
+        if (state.lastUpdated) {
+          lastEl.textContent = state.lastUpdated.toLocaleTimeString('en-US', {
+            hour12: !state.is24Hour,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+        } else {
+          lastEl.textContent = 'Syncing…';
+        }
+        cdEl.textContent = `${state.countdown}s`;
+
+        modePill.classList.remove('is-scrub', 'is-offline');
+        if (state.scrubMinutes !== 0) {
+          modePill.classList.add('is-scrub');
+          modeText.textContent = `TIME TRAVEL ${formatScrubOffset(state.scrubMinutes)}`;
+        } else if (state.lastUpdated && (!state.btcOk && state.weatherFailures === getAllCities().length)) {
+          modePill.classList.add('is-offline');
+          modeText.textContent = 'OFFLINE FALLBACK';
+        } else {
+          modeText.textContent = 'LIVE SYNC';
+        }
+
+        const total = getAllCities().length;
+        if (state.lastUpdated && (!state.btcOk || state.weatherFailures > 0)) {
+          const issues = [];
+          if (!state.btcOk) issues.push('CoinGecko BTC');
+          if (state.weatherFailures > 0) issues.push(`${state.weatherFailures}/${total} Open-Meteo stations`);
+          apiBannerText.textContent = `Fallback active for ${issues.join(' & ')} — will auto-retry every 60s.`;
+          apiBanner.classList.add('visible');
+        } else {
+          apiBanner.classList.remove('visible');
+        }
+      }
+
+      function renderGrid() {
+        const grid = document.getElementById('cityGrid');
+        const empty = document.getElementById('emptyState');
+        const now = getEffectiveNow();
+        const cities = getFilteredAndSortedCities(now);
+        const pinnedSet = new Set(state.pinnedIds);
+
+        document.getElementById('cityCountLabel').textContent =
+          `Showing ${cities.length} of ${getAllCities().length} cities`;
+        document.getElementById('pinnedSummary').textContent =
+          `${state.pinnedIds.length} pinned`;
+
+        if (cities.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.add('visible');
+          return;
+        }
+        empty.classList.remove('visible');
+
+        grid.innerHTML = cities.map((city) => {
+          const tp = getTimeParts(now, city.timezone);
+          const utcStr = formatUtcOffset(getTzOffsetMinutes(now, city.timezone));
+          const relOffset = formatRelativeOffset(city.timezone, state.refTz, now);
+          const w = state.weather[city.id] || { tempC: null, windKmh: null, humidity: null, code: null, ok: false };
+          const wInfo = getWeatherInfo(w.code, tp.isDay);
+          const isPinned = pinnedSet.has(city.id);
+          const hh = state.is24Hour ? tp.hh24 : tp.hh12;
+          const ampmHtml = state.is24Hour ? '' : `<span class="clock-ampm">${tp.ampm}</span>`;
+          const dayNightCls = tp.isDay ? 'is-day' : 'is-night';
+          const dayNightLabel = tp.isDay ? 'Day' : 'Night';
+          const dayNightIcon = tp.isDay ? ICONS.sun : ICONS.moon;
+
+          return `
+            <article class="city-card${isPinned ? ' pinned' : ''}" data-city-id="${escapeHtml(city.id)}" style="--accent:${escapeHtml(city.accent)}" tabindex="0" role="button" aria-label="View details for ${escapeHtml(city.name)}">
+              <div class="card-top">
+                <div class="city-title-wrap">
+                  <div class="city-name-row">
+                    <span class="accent-dot"></span>
+                    <h2 class="city-name">${escapeHtml(city.name)}</h2>
+                  </div>
+                  <div class="city-sub">
+                    <span class="region-tag">${escapeHtml(city.region)}</span>
+                    <span class="mono">${escapeHtml(utcStr)}</span>
+                  </div>
+                </div>
+                <button type="button" class="pin-btn${isPinned ? ' active' : ''}" data-pin-id="${escapeHtml(city.id)}" title="${isPinned ? 'Unpin city' : 'Pin city to top'}" aria-label="${isPinned ? 'Unpin' : 'Pin'} ${escapeHtml(city.name)}">
+                  ${ICONS.pin}
+                </button>
+              </div>
+
+              <div class="clock-block">
+                <div class="clock-row">
+                  <div class="clock-time" data-clock-for="${escapeHtml(city.id)}">${hh}:${tp.mm}<span class="clock-sec">:${tp.ss}</span>${ampmHtml}</div>
+                  <span class="daynight-chip ${dayNightCls}" data-dn-for="${escapeHtml(city.id)}">${dayNightIcon}${dayNightLabel}</span>
+                </div>
+                <div class="date-row">
+                  <span data-date-for="${escapeHtml(city.id)}">${escapeHtml(tp.shortDate)}</span>
+                  <span class="offset-chip" data-rel-for="${escapeHtml(city.id)}">${escapeHtml(relOffset)}</span>
+                </div>
+              </div>
+
+              <div class="card-metrics">
+                <div class="metric-box">
+                  <span class="metric-label">${wInfo.icon} Weather</span>
+                  <span class="metric-val">${escapeHtml(formatTemp(w.tempC))}</span>
+                  <span class="metric-sub">${escapeHtml(wInfo.label)}${w.windKmh !== null ? ' · ' + escapeHtml(formatWind(w.windKmh)) : ''}</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">${ICONS.zap} BTC / ${escapeHtml(city.currency.toUpperCase())}</span>
+                  <span class="metric-val">${escapeHtml(formatBtcPrice(city.currency))}</span>
+                  <span class="metric-sub">${state.btcOk ? 'Live spot' : 'Fallback'}</span>
+                </div>
+              </div>
+
+              <div class="card-footer">
+                <span>${city.lat.toFixed(2)}, ${city.lon.toFixed(2)}</span>
+                <span class="inspect-link">Details ${ICONS.arrowRight}</span>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      // Fast per-second clock tick without rebuilding the entire DOM
+      function tickClocks() {
+        const now = getEffectiveNow();
+        const localEl = document.getElementById('localClockSummary');
+        if (localEl) {
+          const lt = getTimeParts(now, defaultRefTz);
+          localEl.textContent = state.is24Hour
+            ? `${lt.hh24}:${lt.mm}:${lt.ss}`
+            : `${lt.hh12}:${lt.mm}:${lt.ss} ${lt.ampm}`;
+        }
+
+        getAllCities().forEach((city) => {
+          const clockEl = document.querySelector(`[data-clock-for="${city.id}"]`);
+          if (!clockEl) return;
+          const tp = getTimeParts(now, city.timezone);
+          const hh = state.is24Hour ? tp.hh24 : tp.hh12;
+          const ampmHtml = state.is24Hour ? '' : `<span class="clock-ampm">${tp.ampm}</span>`;
+          clockEl.innerHTML = `${hh}:${tp.mm}<span class="clock-sec">:${tp.ss}</span>${ampmHtml}`;
+
+          const dateEl = document.querySelector(`[data-date-for="${city.id}"]`);
+          if (dateEl) dateEl.textContent = tp.shortDate;
+
+          const relEl = document.querySelector(`[data-rel-for="${city.id}"]`);
+          if (relEl) relEl.textContent = formatRelativeOffset(city.timezone, state.refTz, now);
+
+          const dnEl = document.querySelector(`[data-dn-for="${city.id}"]`);
+          if (dnEl) {
+            dnEl.className = `daynight-chip ${tp.isDay ? 'is-day' : 'is-night'}`;
+            dnEl.innerHTML = `${tp.isDay ? ICONS.sun : ICONS.moon}${tp.isDay ? 'Day' : 'Night'}`;
+          }
+        });
+
+        if (state.activeDetailId) {
+          updateDetailClockOnly(now);
+        }
+      }
+
+      // ============================================================
+      // City Detail Modal
+      // ============================================================
+      function openDetailModal(cityId) {
+        const city = getCityById(cityId);
+        if (!city) return;
+        state.activeDetailId = cityId;
+        updateDetailModalContent();
+        document.getElementById('detailModal').classList.add('open');
+      }
+
+      function closeDetailModal() {
+        state.activeDetailId = null;
+        document.getElementById('detailModal').classList.remove('open');
+      }
+
+      function updateDetailClockOnly(now) {
+        const city = getCityById(state.activeDetailId);
+        if (!city) return;
+        const tp = getTimeParts(now, city.timezone);
+        const hh = state.is24Hour ? tp.hh24 : tp.hh12;
+        const ampmHtml = state.is24Hour ? '' : ` <span style="font-size:1rem;color:var(--text-secondary)">${tp.ampm}</span>`;
+        document.getElementById('detailClockTime').innerHTML = `${hh}:${tp.mm}<span class="sec">:${tp.ss}</span>${ampmHtml}`;
+        document.getElementById('detailFullDate').textContent = getFullDateLabel(now, city.timezone);
+
+        const dnEl = document.getElementById('detailDayNight');
+        dnEl.className = `daynight-chip ${tp.isDay ? 'is-day' : 'is-night'}`;
+        dnEl.innerHTML = `${tp.isDay ? ICONS.sun : ICONS.moon}${tp.isDay ? 'Daytime' : 'Nighttime'}`;
+
+        const pct = Math.max(0, Math.min(100, (tp.minutesOfDay / 1440) * 100));
+        document.getElementById('detailSolarMarker').style.left = `${pct.toFixed(1)}%`;
+      }
+
+      function updateDetailModalContent() {
+        const city = getCityById(state.activeDetailId);
+        if (!city) return;
+        const now = getEffectiveNow();
+        const tp = getTimeParts(now, city.timezone);
+        const utcStr = formatUtcOffset(getTzOffsetMinutes(now, city.timezone));
+        const relOffset = formatRelativeOffset(city.timezone, state.refTz, now);
+        const w = state.weather[city.id] || { tempC: null, windKmh: null, humidity: null, code: null, ok: false };
+        const wInfo = getWeatherInfo(w.code, tp.isDay);
+        const isPinned = state.pinnedIds.includes(city.id);
+
+        document.getElementById('detailModalPanel').style.setProperty('--modal-accent', city.accent);
+        document.getElementById('detailAccentDot').style.background = city.accent;
+        document.getElementById('detailAccentDot').style.boxShadow = `0 0 10px ${city.accent}`;
+        document.getElementById('detailCityName').textContent = city.name;
+        document.getElementById('detailMetaLine').textContent = `${city.region} • ${city.timezone} • ${utcStr}`;
+
+        document.getElementById('detailWeatherIconWrap').innerHTML = wInfo.icon;
+        document.getElementById('detailTemp').textContent = formatTemp(w.tempC);
+        document.getElementById('detailCondition').textContent = w.ok ? wInfo.label : 'Weather feed unavailable';
+
+        document.getElementById('detailBtc').textContent = formatBtcPrice(city.currency);
+        document.getElementById('detailBtcCurrency').textContent =
+          `Bitcoin in ${city.currency.toUpperCase()} (${state.btcOk ? 'Live CoinGecko' : 'Unavailable'})`;
+
+        document.getElementById('detailWind').textContent = formatWind(w.windKmh);
+        document.getElementById('detailHumidity').textContent = w.humidity !== null ? `${Math.round(w.humidity)}%` : '—';
+        document.getElementById('detailRelOffset').textContent = relOffset;
+
+        document.getElementById('detailCoords').textContent = `${city.lat.toFixed(2)}, ${city.lon.toFixed(2)}`;
+        document.getElementById('detailPinBtn').textContent = isPinned ? 'Unpin City' : 'Pin to Top';
+        document.getElementById('detailDeleteBtn').style.display = city.custom ? 'inline-flex' : 'none';
+
+        updateDetailClockOnly(now);
+      }
+
+      function togglePin(cityId) {
+        const city = getCityById(cityId);
+        if (!city) return;
+        const idx = state.pinnedIds.indexOf(cityId);
+        if (idx >= 0) {
+          state.pinnedIds.splice(idx, 1);
+          showToast(`Unpinned ${city.name}`);
+        } else {
+          state.pinnedIds.unshift(cityId);
+          showToast(`Pinned ${city.name} to top`);
+        }
+        saveState();
+        renderGrid();
+        if (state.activeDetailId === cityId) updateDetailModalContent();
+      }
+
+      function copyToClipboard(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(`Copied ${label}: ${text}`),
+            () => fallbackCopy(text, label)
+          );
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied ${label}: ${text}`);
+        } catch (e) {
+          showToast('Copy failed — select coordinates manually');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // ============================================================
+      // Add City Modal
+      // ============================================================
+      function initAddCityModal() {
+        const presetStrip = document.getElementById('presetStrip');
+        presetStrip.innerHTML = CITY_PRESETS.map((p, i) =>
+          `<button type="button" class="preset-chip" data-preset-idx="${i}">${escapeHtml(p.name)}</button>`
+        ).join('');
+
+        const swatchRow = document.getElementById('swatchRow');
+        swatchRow.innerHTML = ACCENT_PALETTE.map((a) =>
+          `<button type="button" class="swatch-btn${a.hex === state.selectedAccent ? ' active' : ''}" data-accent="${a.hex}" style="background:${a.hex}; color:${a.hex};" title="${escapeHtml(a.label)}" aria-label="${escapeHtml(a.label)}"></button>`
+        ).join('');
+      }
+
+      function openAddCityModal() {
+        document.getElementById('addCityError').classList.remove('visible');
+        document.getElementById('addCityModal').classList.add('open');
+      }
+
+      function closeAddCityModal() {
+        document.getElementById('addCityModal').classList.remove('open');
+      }
+
+      // ============================================================
+      // Event Listeners
+      // ============================================================
+      function bindEvents() {
+        // Search
+        const searchInput = document.getElementById('searchInput');
+        const searchClear = document.getElementById('searchClearBtn');
+        searchInput.addEventListener('input', (e) => {
+          state.search = e.target.value;
+          searchClear.classList.toggle('visible', state.search.length > 0);
+          renderGrid();
+        });
+        searchClear.addEventListener('click', () => {
+          state.search = '';
+          searchInput.value = '';
+          searchClear.classList.remove('visible');
+          renderGrid();
+        });
+
+        // Region pills
+        document.getElementById('regionPills').addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn) return;
+          state.region = btn.dataset.region;
+          document.querySelectorAll('#regionPills .pill').forEach((p) => p.classList.toggle('active', p === btn));
+          renderGrid();
+        });
+
+        // Sort select
+        document.getElementById('sortSelect').addEventListener('change', (e) => {
+          state.sort = e.target.value;
+          renderGrid();
+        });
+
+        // 12H / 24H
+        document.getElementById('fmt24Btn').addEventListener('click', () => {
+          state.is24Hour = true;
+          saveState();
+          updateVisualToggles();
+          updateStatusHeader();
+          tickClocks();
+        });
+        document.getElementById('fmt12Btn').addEventListener('click', () => {
+          state.is24Hour = false;
+          saveState();
+          updateVisualToggles();
+          updateStatusHeader();
+          tickClocks();
+        });
+
+        // °C / °F
+        document.getElementById('unitCBtn').addEventListener('click', () => {
+          state.isCelsius = true;
+          saveState();
+          updateVisualToggles();
+          renderGrid();
+          if (state.activeDetailId) updateDetailModalContent();
+        });
+        document.getElementById('unitFBtn').addEventListener('click', () => {
+          state.isCelsius = false;
+          saveState();
+          updateVisualToggles();
+          renderGrid();
+          if (state.activeDetailId) updateDetailModalContent();
+        });
+
+        // FX & High Contrast toggles
+        document.getElementById('atmosphereBtn').addEventListener('click', () => {
+          state.atmosphereOn = !state.atmosphereOn;
+          saveState();
+          updateVisualToggles();
+        });
+        document.getElementById('contrastBtn').addEventListener('click', () => {
+          state.highContrast = !state.highContrast;
+          saveState();
+          updateVisualToggles();
+        });
+
+        // Refresh
+        document.getElementById('refreshBtn').addEventListener('click', () => refreshAllData(true));
+        document.getElementById('bannerRetryBtn').addEventListener('click', () => refreshAllData(true));
+
+        // Reset filters
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+          state.search = '';
+          state.region = 'All';
+          state.sort = 'default';
+          searchInput.value = '';
+          searchClear.classList.remove('visible');
+          document.getElementById('sortSelect').value = 'default';
+          document.querySelectorAll('#regionPills .pill').forEach((p) => p.classList.toggle('active', p.dataset.region === 'All'));
+          renderGrid();
+        });
+
+        // Reference timezone
+        document.getElementById('refTzSelect').addEventListener('change', (e) => {
+          state.refTz = e.target.value;
+          saveState();
+          tickClocks();
+          if (state.activeDetailId) updateDetailModalContent();
+        });
+
+        // Time scrub slider
+        const slider = document.getElementById('timeScrubSlider');
+        const badge = document.getElementById('scrubBadge');
+        function setScrubMinutes(val) {
+          state.scrubMinutes = Math.max(-720, Math.min(720, Number(val) || 0));
+          slider.value = String(state.scrubMinutes);
+          badge.textContent = formatScrubOffset(state.scrubMinutes);
+          badge.classList.toggle('shifted', state.scrubMinutes !== 0);
+          document.querySelectorAll('.quick-jump').forEach((btn) => {
+            btn.classList.toggle('active', Number(btn.dataset.offset) === state.scrubMinutes);
+          });
+          updateStatusHeader();
+          tickClocks();
+        }
+        slider.addEventListener('input', (e) => setScrubMinutes(e.target.value));
+        document.querySelectorAll('.quick-jump').forEach((btn) => {
+          btn.addEventListener('click', () => setScrubMinutes(btn.dataset.offset));
+        });
+
+        // Grid delegation (Pin button or Open detail modal)
+        const grid = document.getElementById('cityGrid');
+        grid.addEventListener('click', (e) => {
+          const pinBtn = e.target.closest('[data-pin-id]');
+          if (pinBtn) {
+            e.stopPropagation();
+            togglePin(pinBtn.dataset.pinId);
+            return;
+          }
+          const card = e.target.closest('.city-card');
+          if (card) openDetailModal(card.dataset.cityId);
+        });
+        grid.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          const card = e.target.closest('.city-card');
+          if (card && !e.target.closest('[data-pin-id]')) {
+            e.preventDefault();
+            openDetailModal(card.dataset.cityId);
+          }
+        });
+
+        // Detail modal buttons
+        document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+        document.getElementById('detailModal').addEventListener('click', (e) => {
+          if (e.target.id === 'detailModal') closeDetailModal();
+        });
+        document.getElementById('copyCoordsBtn').addEventListener('click', () => {
+          const city = getCityById(state.activeDetailId);
+          if (city) copyToClipboard(`${city.lat.toFixed(2)}, ${city.lon.toFixed(2)}`, `${city.name} coords`);
+        });
+        document.getElementById('detailPinBtn').addEventListener('click', () => {
+          if (state.activeDetailId) togglePin(state.activeDetailId);
+        });
+        document.getElementById('detailSetRefBtn').addEventListener('click', () => {
+          const city = getCityById(state.activeDetailId);
+          if (!city) return;
+          state.refTz = city.timezone;
+          saveState();
+          populateRefTzSelect();
+          tickClocks();
+          updateDetailModalContent();
+          showToast(`Reference timezone set to ${city.name}`);
+        });
+        document.getElementById('detailDeleteBtn').addEventListener('click', () => {
+          const city = getCityById(state.activeDetailId);
+          if (!city || !city.custom) return;
+          state.customCities = state.customCities.filter((c) => c.id !== city.id);
+          state.pinnedIds = state.pinnedIds.filter((id) => id !== city.id);
+          saveState();
+          populateRefTzSelect();
+          closeDetailModal();
+          renderGrid();
+          showToast(`Removed ${city.name}`);
+        });
+
+        // Add city modal buttons
+        document.getElementById('openAddCityBtn').addEventListener('click', openAddCityModal);
+        document.getElementById('closeAddCityBtn').addEventListener('click', closeAddCityModal);
+        document.getElementById('cancelAddCityBtn').addEventListener('click', closeAddCityModal);
+        document.getElementById('addCityModal').addEventListener('click', (e) => {
+          if (e.target.id === 'addCityModal') closeAddCityModal();
+        });
+
+        document.getElementById('presetStrip').addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-preset-idx]');
+          if (!chip) return;
+          const p = CITY_PRESETS[Number(chip.dataset.presetIdx)];
+          if (!p) return;
+          document.getElementById('newCityName').value = p.name;
+          document.getElementById('newCityRegion').value = p.region;
+          document.getElementById('newCityTz').value = p.timezone;
+          document.getElementById('newCityLat').value = p.lat;
+          document.getElementById('newCityLon').value = p.lon;
+          document.getElementById('newCityCurrency').value = p.currency;
+          state.selectedAccent = p.accent;
+          document.querySelectorAll('#swatchRow .swatch-btn').forEach((s) => {
+            s.classList.toggle('active', s.dataset.accent === p.accent);
+          });
+        });
+
+        document.getElementById('swatchRow').addEventListener('click', (e) => {
+          const sw = e.target.closest('[data-accent]');
+          if (!sw) return;
+          state.selectedAccent = sw.dataset.accent;
+          document.querySelectorAll('#swatchRow .swatch-btn').forEach((s) => {
+            s.classList.toggle('active', s === sw);
+          });
+        });
+
+        document.getElementById('addCityForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const errEl = document.getElementById('addCityError');
+          const name = document.getElementById('newCityName').value.trim();
+          const region = document.getElementById('newCityRegion').value;
+          const tz = document.getElementById('newCityTz').value.trim();
+          const lat = parseFloat(document.getElementById('newCityLat').value);
+          const lon = parseFloat(document.getElementById('newCityLon').value);
+          const currency = document.getElementById('newCityCurrency').value;
+
+          if (!name || !tz || Number.isNaN(lat) || Number.isNaN(lon)) {
+            errEl.textContent = 'Please complete all city fields with valid coordinates.';
+            errEl.classList.add('visible');
+            return;
+          }
+          if (!isValidTimeZone(tz)) {
+            errEl.textContent = `Invalid IANA timezone "${tz}". Example: America/Vancouver or Europe/Zurich.`;
+            errEl.classList.add('visible');
+            return;
+          }
+
+          const id = 'custom-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36);
+          const newCity = {
+            id,
+            name,
+            region,
+            timezone: tz,
+            lat: Number(lat.toFixed(2)),
+            lon: Number(lon.toFixed(2)),
+            currency,
+            accent: state.selectedAccent,
+            custom: true
+          };
+
+          state.customCities.push(newCity);
+          saveState();
+          populateRefTzSelect();
+          closeAddCityModal();
+          e.target.reset();
+          renderGrid();
+          showToast(`Added ${name} — syncing live weather…`);
+          await fetchCityWeather(newCity);
+          renderGrid();
+        });
+
+        // Escape key closes modals
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (document.getElementById('detailModal').classList.contains('open')) closeDetailModal();
+            if (document.getElementById('addCityModal').classList.contains('open')) closeAddCityModal();
+          }
+        });
+      }
+
+      // ============================================================
+      // Boot
+      // ============================================================
+      let clockTimer = null;
+      let countdownTimer = null;
+
+      function startTimers() {
+        if (clockTimer) clearInterval(clockTimer);
+        if (countdownTimer) clearInterval(countdownTimer);
+
+        clockTimer = setInterval(tickClocks, 1000);
+        countdownTimer = setInterval(() => {
+          state.countdown -= 1;
+          if (state.countdown <= 0) {
+            state.countdown = REFRESH_INTERVAL_SEC;
+            refreshAllData(false);
+          }
+          const cdEl = document.getElementById('countdownLabel');
+          if (cdEl) cdEl.textContent = `${state.countdown}s`;
+        }, 1000);
+      }
+
+      function init() {
+        loadState();
+        updateVisualToggles();
+        populateRefTzSelect();
+        initAddCityModal();
+        bindEvents();
+        renderGrid();
+        tickClocks();
+        updateStatusHeader();
+        startTimers();
+        refreshAllData(false);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
